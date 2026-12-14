@@ -2,47 +2,58 @@ import 'server-only';
 import { prisma } from './prisma';
 import { hoursBetween } from './hours';
 import { sendMail, slaAlertEmail } from './mailer';
-import { CLOSED_STATUSES, DEFAULT_SLA_HOURS, SYSTEM_HISTORY_TYPES } from './constants';
+import { CLOSED_STATUSES, DEFAULT_REMINDER_REPEAT_DAYS, DEFAULT_SLA_HOURS, MANAGEMENT_HISTORY_WHERE, SYSTEM_HISTORY_TYPES } from './constants';
 
-function startOfToday() {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    return d;
+/** "52 horas" bajo una semana; sobre eso, en días ("9 días"), más legible en la bitácora. */
+function formatElapsed(hours: number): string {
+    if (hours < 24 * 7) return `${Math.floor(hours)} horas`;
+    return `${Math.floor(hours / 24)} días`;
 }
 
 /**
- * Revisa todos los reclamos abiertos y, para los que llevan >= N horas sin
- * ninguna gestión registrada, envía un correo de alerta al responsable (una
- * sola vez por día por reclamo) y deja registro en el historial y en
- * AlertLog.
+ * Revisa todos los reclamos abiertos y avisa por correo al responsable
+ * cuando no tienen gestión registrada en la bitácora:
  *
- * Se invoca desde el cron diario (ver instrumentation.ts) y también puede
- * llamarse manualmente para pruebas.
+ *  - Primera alerta: al cumplirse SLA_HOURS (48 h por defecto) desde la
+ *    última gestión.
+ *  - Recordatorios siguientes: cada REMINDER_REPEAT_DAYS (7 días por
+ *    defecto) desde la alerta anterior, mientras siga sin gestión.
+ *
+ * Cualquier gestión (nota, llamada, cambio de estado, reasignación, etc.)
+ * reinicia el ciclo. Las propias alertas no cuentan como gestión (ver
+ * MANAGEMENT_HISTORY_WHERE). Cada envío queda en el historial y en AlertLog.
+ *
+ * Se invoca desde el cron (ver instrumentation.ts y vercel.json) y también
+ * puede llamarse manualmente para pruebas.
  */
 export async function runSlaAlertCheck() {
     const thresholdHours = Number(process.env.SLA_HOURS ?? DEFAULT_SLA_HOURS);
+    const repeatHours = Number(process.env.REMINDER_REPEAT_DAYS ?? DEFAULT_REMINDER_REPEAT_DAYS) * 24;
     const appUrl = process.env.APP_URL ?? 'http://localhost:3000';
+    const now = new Date();
 
     const claims = await prisma.claim.findMany({
         where: { status: { notIn: CLOSED_STATUSES } },
         include: {
             assignedTo: true,
-            history: { orderBy: { createdAt: 'desc' }, take: 1 },
+            history: { where: MANAGEMENT_HISTORY_WHERE, orderBy: { createdAt: 'desc' }, take: 1 },
+            alertLogs: { orderBy: { sentAt: 'desc' }, take: 1 },
         },
     });
 
     let alertsSent = 0;
 
     for (const claim of claims) {
-        const lastActionDate = claim.history[0]?.createdAt ?? claim.createdAt;
-        const hoursWithoutManagement = hoursBetween(lastActionDate, new Date());
+        const lastManagementDate = claim.history[0]?.createdAt ?? claim.createdAt;
+        const hoursWithoutManagement = hoursBetween(lastManagementDate, now);
 
         if (hoursWithoutManagement < thresholdHours) continue;
 
-        const alreadySentToday = await prisma.alertLog.findFirst({
-            where: { claimId: claim.id, sentAt: { gte: startOfToday() } },
-        });
-        if (alreadySentToday) continue;
+        // ¿Ya se avisó desde la última gestión? Entonces solo corresponde un
+        // recordatorio una vez pasado el intervalo de repetición.
+        const lastAlert = claim.alertLogs[0];
+        const isReminder = lastAlert !== undefined && lastAlert.sentAt > lastManagementDate;
+        if (isReminder && hoursBetween(lastAlert.sentAt, now) < repeatHours) continue;
 
         const email = slaAlertEmail({
             code: claim.code,
@@ -72,7 +83,7 @@ export async function runSlaAlertCheck() {
                     userId: null,
                     authorName: 'Sistema',
                     type: SYSTEM_HISTORY_TYPES.ALERTA_ENVIADA,
-                    text: `Alerta automática enviada a ${claim.assignedTo.name} (${claim.assignedTo.email}): ${Math.floor(hoursWithoutManagement)} horas sin gestión.`,
+                    text: `${isReminder ? 'Recordatorio' : 'Alerta'} automática enviada a ${claim.assignedTo.name} (${claim.assignedTo.email}): ${formatElapsed(hoursWithoutManagement)} sin gestión.`,
                 },
             }),
         ]);

@@ -77,6 +77,7 @@ model Claim {
   assignedTo   User @relation("AssignedClaims", fields: [assignedToId], references: [id])
 
   createdAt DateTime  @default(now())
+  // Primera vez que pasó a RESUELTO o CERRADO; null mientras esté abierto.
   closedAt  DateTime?
 
   history     ClaimHistory[]
@@ -137,7 +138,8 @@ model Attachment {
   @@map("attachments")
 }
 
-// Evita reenviar la misma alerta de SLA más de una vez por día para un reclamo.
+// Registro de alertas de SLA enviadas: define cuándo toca el siguiente
+// recordatorio (ver runSlaAlertCheck en src/lib/alerts.ts).
 model AlertLog {
   id             Int      @id @default(autoincrement())
   claim          Claim    @relation(fields: [claimId], references: [id], onDelete: Cascade)

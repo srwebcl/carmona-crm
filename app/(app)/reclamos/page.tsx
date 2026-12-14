@@ -2,20 +2,21 @@ import { Suspense } from 'react';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { hasFullAccess } from '@/lib/routing';
-import { buildClaimsWhere, type ClaimsFilterParams } from '@/lib/claimsFilter';
+import { MANAGEMENT_HISTORY_WHERE } from '@/lib/constants';
+import { buildClaimsWhere, parseClaimsFilters, type RawSearchParams } from '@/lib/claimsFilter';
 import { ClaimsSearchBar } from '@/components/ClaimsSearchBar';
 import { ClaimsTable } from '@/components/ClaimsTable';
 
-export default async function ReclamosPage({ searchParams }: { searchParams: Promise<ClaimsFilterParams> }) {
+export default async function ReclamosPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
     const currentUser = await requireUser();
-    const filters = await searchParams;
+    const filters = parseClaimsFilters(await searchParams);
     const where = buildClaimsWhere(currentUser, filters);
     const showResponsable = hasFullAccess(currentUser);
 
     const [claims, responsables] = await Promise.all([
         prisma.claim.findMany({
             where,
-            include: { assignedTo: true, history: { orderBy: { createdAt: 'desc' }, take: 1 } },
+            include: { assignedTo: true, history: { where: MANAGEMENT_HISTORY_WHERE, orderBy: { createdAt: 'desc' }, take: 1 } },
             orderBy: { createdAt: 'desc' },
         }),
         showResponsable ? prisma.user.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }) : Promise.resolve([]),

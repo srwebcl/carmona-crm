@@ -122,13 +122,19 @@ export async function changeClaimStatus(claimId: number, _prevState: ClaimFormSt
         return { error: 'Describe la solución definitiva del caso antes de marcar el reclamo como resuelto/cerrado.' };
     }
 
+    // closedAt = primera vez que el reclamo pasó a Resuelto o Cerrado (base
+    // del "tiempo promedio de gestión" del Dashboard). Pasar de Resuelto a
+    // Cerrado conserva la fecha original; si se reabre, se limpia.
+    const wasClosed = CLOSED_STATUSES.includes(claim.status as 'RESUELTO' | 'CERRADO');
+    const closedAt = isClosing ? (wasClosed && claim.closedAt ? claim.closedAt : new Date()) : null;
+
     await prisma.claim.update({
         where: { id: claimId },
         data: {
             status,
             resolutionType: resolutionType ?? claim.resolutionType,
             resolutionNotes: resolutionNotes ?? claim.resolutionNotes,
-            closedAt: status === 'CERRADO' ? new Date() : claim.closedAt,
+            closedAt,
         },
     });
 

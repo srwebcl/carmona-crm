@@ -10,12 +10,51 @@ import { claimScopeWhere, hasFullAccess } from './routing';
  */
 export interface ClaimsFilterParams {
     q?: string;
-    brand?: string;
-    area?: string;
-    status?: string;
-    assignedToId?: string;
+    // Filtros de selección múltiple: en la URL van como parámetro repetido
+    // (ej. ?status=NUEVO&status=EN_REVISION) y se combinan con OR dentro del
+    // mismo filtro, AND entre filtros distintos.
+    brand?: string[];
+    area?: string[];
+    status?: string[];
+    assignedToId?: string[];
     from?: string;
     to?: string;
+}
+
+/** Query params crudos, tal como los entrega Next.js en `searchParams` de una página. */
+export type RawSearchParams = Record<string, string | string[] | undefined>;
+
+export const MULTI_FILTER_KEYS = ['brand', 'area', 'status', 'assignedToId'] as const;
+
+function toList(value: string | string[] | undefined): string[] | undefined {
+    if (value === undefined) return undefined;
+    const list = (Array.isArray(value) ? value : [value]).filter(Boolean);
+    return list.length > 0 ? list : undefined;
+}
+
+function toSingle(value: string | string[] | undefined): string | undefined {
+    const v = Array.isArray(value) ? value[0] : value;
+    return v || undefined;
+}
+
+/** Normaliza los searchParams de una página (o de un URLSearchParams) al filtro tipado. */
+export function parseClaimsFilters(raw: RawSearchParams | URLSearchParams): ClaimsFilterParams {
+    const get = (key: string): string | string[] | undefined => {
+        if (raw instanceof URLSearchParams) {
+            const all = raw.getAll(key);
+            return all.length > 0 ? all : undefined;
+        }
+        return raw[key];
+    };
+    return {
+        q: toSingle(get('q')),
+        brand: toList(get('brand')),
+        area: toList(get('area')),
+        status: toList(get('status')),
+        assignedToId: toList(get('assignedToId')),
+        from: toSingle(get('from')),
+        to: toSingle(get('to')),
+    };
 }
 
 /**
@@ -33,12 +72,15 @@ function visibilityWhere(user: User): Prisma.ClaimWhereInput {
 export function buildClaimsWhere(currentUser: User, { q, brand, area, status, assignedToId, from, to }: ClaimsFilterParams): Prisma.ClaimWhereInput {
     const conditions: Prisma.ClaimWhereInput[] = [visibilityWhere(currentUser)];
 
-    if (brand) conditions.push({ brand });
-    if (area) conditions.push({ area });
-    if (status) conditions.push({ status });
+    if (brand?.length) conditions.push({ brand: { in: brand } });
+    if (area?.length) conditions.push({ area: { in: area } });
+    if (status?.length) conditions.push({ status: { in: status } });
     // El filtro por responsable solo lo puede usar quien ve todo (ver
     // ClaimsSearchBar) — para el resto su propia visibilidad ya viene acotada.
-    if (assignedToId && hasFullAccess(currentUser)) conditions.push({ assignedToId: Number(assignedToId) });
+    if (assignedToId?.length && hasFullAccess(currentUser)) {
+        const ids = assignedToId.map(Number).filter(Number.isInteger);
+        if (ids.length > 0) conditions.push({ assignedToId: { in: ids } });
+    }
     if (q) {
         // Busca por cualquiera de las columnas visibles en la tabla de
         // tickets (ID, cliente, vehículo/área, sucursal, estado,
@@ -85,10 +127,9 @@ export function buildClaimsWhere(currentUser: User, { q, brand, area, status, as
 export function buildClaimsQueryString(params: ClaimsFilterParams): string {
     const qs = new URLSearchParams();
     if (params.q) qs.set('q', params.q);
-    if (params.brand) qs.set('brand', params.brand);
-    if (params.area) qs.set('area', params.area);
-    if (params.status) qs.set('status', params.status);
-    if (params.assignedToId) qs.set('assignedToId', params.assignedToId);
+    for (const key of MULTI_FILTER_KEYS) {
+        for (const value of params[key] ?? []) qs.append(key, value);
+    }
     if (params.from) qs.set('from', params.from);
     if (params.to) qs.set('to', params.to);
     return qs.toString();

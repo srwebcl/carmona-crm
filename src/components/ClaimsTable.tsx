@@ -24,7 +24,7 @@ export function ClaimsTable({ claims }: { claims: ClaimWithAssignee[] }) {
 
     return (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            {/* Mobile: tarjetas apiladas — con 8 columnas la tabla es ilegible en pantallas angostas. */}
+            {/* Mobile: tarjetas apiladas — con 9 columnas la tabla es ilegible en pantallas angostas. */}
             <div className="md:hidden divide-y divide-slate-100">
                 {claims.map((claim) => {
                     const isOverdue = !CLOSED_STATUSES.includes(claim.status as 'RESUELTO' | 'CERRADO')
@@ -77,6 +77,7 @@ export function ClaimsTable({ claims }: { claims: ClaimWithAssignee[] }) {
                         <tr className="bg-slate-50/80 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
                             <th className="p-4 pl-6 font-semibold">ID Ticket</th>
                             <th className="p-4 font-semibold">Cliente</th>
+                            <th className="p-4 font-semibold">Marca</th>
                             <th className="p-4 font-semibold">Área</th>
                             <th className="p-4 font-semibold">Sucursal</th>
                             <th className="p-4 font-semibold">Estado</th>
@@ -99,6 +100,9 @@ export function ClaimsTable({ claims }: { claims: ClaimWithAssignee[] }) {
                                         <p className="truncate text-sm font-bold text-slate-800" title={`${claim.customerName} · ${claim.email}`}>
                                             {claim.customerName}
                                         </p>
+                                    </td>
+                                    <td className="p-4 text-sm text-slate-700 whitespace-nowrap">
+                                        {claim.brand ?? <span className="text-slate-400">No aplica</span>}
                                     </td>
                                     <td className="p-4 text-sm font-semibold text-slate-700">{claim.area}</td>
                                     <td className="p-4 text-sm text-slate-600">{claim.branch}</td>
@@ -134,7 +138,7 @@ export function ClaimsTable({ claims }: { claims: ClaimWithAssignee[] }) {
                         })}
                         {claims.length === 0 && (
                             <tr>
-                                <td colSpan={8} className="p-12 text-center">
+                                <td colSpan={9} className="p-12 text-center">
                                     <div className="flex flex-col items-center justify-center text-slate-400">
                                         <AlertCircle size={48} className="mb-4 text-slate-300" />
                                         <p className="text-lg font-medium text-slate-600">No hay tickets para mostrar</p>

@@ -4,6 +4,15 @@ import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { Search, Filter, X } from 'lucide-react';
 import { BRANDS, AREAS, STATUSES } from '@/lib/constants';
+import { MultiSelectFilter } from '@/components/MultiSelectFilter';
+
+const BRAND_OPTIONS = BRANDS.map((b) => ({ value: b, label: b }));
+const AREA_OPTIONS = AREAS.map((a) => ({ value: a, label: a }));
+
+const MULTI_KEYS = ['brand', 'area', 'status', 'assignedToId'] as const;
+type MultiKey = (typeof MULTI_KEYS)[number];
+type MultiState = Record<MultiKey, string[]>;
+const EMPTY_MULTI: MultiState = { brand: [], area: [], status: [], assignedToId: [] };
 
 interface ResponsableOption {
     id: number;
@@ -17,7 +26,7 @@ interface ClaimsSearchBarProps {
     showResponsable?: boolean;
 }
 
-/** Buscador funcional por nombre/código, marca, área, responsable y rango de fecha (requisitos 9 y 10). */
+/** Buscador funcional por nombre/código, marca, área, estado, responsable (selección múltiple) y rango de fecha (requisitos 9 y 10). */
 export function ClaimsSearchBar({ responsables = [], showResponsable = false }: ClaimsSearchBarProps) {
     const router = useRouter();
     const pathname = usePathname();
@@ -25,6 +34,16 @@ export function ClaimsSearchBar({ responsables = [], showResponsable = false }: 
     const [, startTransition] = useTransition();
 
     const [q, setQ] = useState(searchParams.get('q') ?? '');
+    // Copia local de la selección múltiple: se actualiza al instante al
+    // marcar una casilla, sin esperar a que termine la navegación — si se
+    // leyera directo de searchParams, marcar dos casillas seguidas podía
+    // perder la primera.
+    const [multi, setMulti] = useState<MultiState>(() => ({
+        brand: searchParams.getAll('brand'),
+        area: searchParams.getAll('area'),
+        status: searchParams.getAll('status'),
+        assignedToId: searchParams.getAll('assignedToId'),
+    }));
     const [showFilters, setShowFilters] = useState(
         Boolean(searchParams.get('brand') || searchParams.get('area') || searchParams.get('status') || searchParams.get('assignedToId') || searchParams.get('from') || searchParams.get('to')),
     );
@@ -36,8 +55,21 @@ export function ClaimsSearchBar({ responsables = [], showResponsable = false }: 
         startTransition(() => router.push(`${pathname}?${params.toString()}`));
     }
 
+    /** Filtros de selección múltiple: se guardan como parámetro repetido en la URL (ver parseClaimsFilters). */
+    function updateMultiParam(name: MultiKey, values: string[]) {
+        const next = { ...multi, [name]: values };
+        setMulti(next);
+        const params = new URLSearchParams(searchParams.toString());
+        for (const key of MULTI_KEYS) {
+            params.delete(key);
+            for (const v of next[key]) params.append(key, v);
+        }
+        startTransition(() => router.push(`${pathname}?${params.toString()}`));
+    }
+
     function clearFilters() {
         setQ('');
+        setMulti(EMPTY_MULTI);
         startTransition(() => router.push(pathname));
     }
 
@@ -83,51 +115,33 @@ export function ClaimsSearchBar({ responsables = [], showResponsable = false }: 
 
             {showFilters && (
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
-                    <div>
-                        <label className="block text-xs font-bold text-slate-500 mb-1">Marca</label>
-                        <select
-                            defaultValue={searchParams.get('brand') ?? ''}
-                            onChange={(e) => updateParam('brand', e.target.value)}
-                            className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none"
-                        >
-                            <option value="">Todas</option>
-                            {BRANDS.map((b) => <option key={b} value={b}>{b}</option>)}
-                        </select>
-                    </div>
-                    <div>
-                        <label className="block text-xs font-bold text-slate-500 mb-1">Área</label>
-                        <select
-                            defaultValue={searchParams.get('area') ?? ''}
-                            onChange={(e) => updateParam('area', e.target.value)}
-                            className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none"
-                        >
-                            <option value="">Todas</option>
-                            {AREAS.map((a) => <option key={a} value={a}>{a}</option>)}
-                        </select>
-                    </div>
-                    <div>
-                        <label className="block text-xs font-bold text-slate-500 mb-1">Estado</label>
-                        <select
-                            defaultValue={searchParams.get('status') ?? ''}
-                            onChange={(e) => updateParam('status', e.target.value)}
-                            className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none"
-                        >
-                            <option value="">Todos</option>
-                            {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                        </select>
-                    </div>
+                    <MultiSelectFilter
+                        label="Marca"
+                        allLabel="Todas"
+                        options={BRAND_OPTIONS}
+                        selected={multi.brand}
+                        onChange={(values) => updateMultiParam('brand', values)}
+                    />
+                    <MultiSelectFilter
+                        label="Área"
+                        allLabel="Todas"
+                        options={AREA_OPTIONS}
+                        selected={multi.area}
+                        onChange={(values) => updateMultiParam('area', values)}
+                    />
+                    <MultiSelectFilter
+                        label="Estado"
+                        options={STATUSES}
+                        selected={multi.status}
+                        onChange={(values) => updateMultiParam('status', values)}
+                    />
                     {showResponsable && (
-                        <div>
-                            <label className="block text-xs font-bold text-slate-500 mb-1">Responsable</label>
-                            <select
-                                defaultValue={searchParams.get('assignedToId') ?? ''}
-                                onChange={(e) => updateParam('assignedToId', e.target.value)}
-                                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none"
-                            >
-                                <option value="">Todos</option>
-                                {responsables.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-                            </select>
-                        </div>
+                        <MultiSelectFilter
+                            label="Responsable"
+                            options={responsables.map((r) => ({ value: String(r.id), label: r.name }))}
+                            selected={multi.assignedToId}
+                            onChange={(values) => updateMultiParam('assignedToId', values)}
+                        />
                     )}
                     <div>
                         <label className="block text-xs font-bold text-slate-500 mb-1">Desde</label>

@@ -2,7 +2,7 @@ import 'server-only';
 import type { User } from '@prisma/client';
 import { prisma } from './prisma';
 import { hoursBetween } from './hours';
-import { CLOSED_STATUSES, DEFAULT_SLA_HOURS } from './constants';
+import { CLOSED_STATUSES, DEFAULT_SLA_HOURS, MANAGEMENT_HISTORY_WHERE } from './constants';
 import { buildClaimsWhere } from './claimsFilter';
 
 export interface Notification {
@@ -21,7 +21,7 @@ export async function getNotifications(currentUser: User): Promise<Notification[
         where: {
             AND: [buildClaimsWhere(currentUser, {}), { status: { notIn: CLOSED_STATUSES } }],
         },
-        include: { history: { orderBy: { createdAt: 'desc' }, take: 1 } },
+        include: { history: { where: MANAGEMENT_HISTORY_WHERE, orderBy: { createdAt: 'desc' }, take: 1 } },
     });
 
     const notifications: Notification[] = [];

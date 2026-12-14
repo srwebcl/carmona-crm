@@ -2,7 +2,7 @@
 
 import { useActionState, useRef, useState, useEffect, useTransition, type ChangeEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Send, User as UserIcon, Calendar, Phone, Mail, Car, MapPin, Tag, Paperclip, FileText, Clock, IdCard, Building2, CheckCircle2, Pencil, X, Trash2 } from 'lucide-react';
+import { Send, User as UserIcon, Calendar, Phone, Mail, Car, MapPin, Tag, Paperclip, FileText, Clock, IdCard, Building2, RectangleHorizontal, CheckCircle2, Pencil, X, Trash2 } from 'lucide-react';
 import clsx from 'clsx';
 import type { Attachment, Claim, ClaimHistory, User } from '@prisma/client';
 import { addHistoryEntry, changeClaimStatus, reassignClaim, deleteClaimAction, type ClaimFormState, type DeleteClaimState } from '@/actions/claims';
@@ -300,15 +300,25 @@ export function ClaimDetail({ claim, users, canReassign, canDelete }: { claim: C
                                 <div>
                                     <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Vehículo</p>
                                     {claim.brand ? (
-                                        <>
-                                            <p className="font-bold text-slate-800">{claim.brand} {claim.vehicleModel}</p>
-                                            <p className="text-xs text-slate-500 mt-0.5">Patente: {claim.plate}</p>
-                                        </>
+                                        <p className="font-bold text-slate-800">{claim.brand} {claim.vehicleModel}</p>
                                     ) : (
                                         <p className="font-bold text-slate-500">No aplica (sin vehículo)</p>
                                     )}
                                 </div>
                             </div>
+                            {claim.brand && (
+                                <div className="flex items-start">
+                                    <RectangleHorizontal size={16} className="text-slate-400 mr-3 mt-0.5" />
+                                    <div>
+                                        <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Patente</p>
+                                        {claim.plate ? (
+                                            <p className="font-bold text-slate-800 font-mono tracking-wider uppercase">{claim.plate}</p>
+                                        ) : (
+                                            <p className="font-bold text-slate-500">No informada</p>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
                             <div className="flex items-start">
                                 <MapPin size={16} className="text-slate-400 mr-3 mt-0.5" />
                                 <div>

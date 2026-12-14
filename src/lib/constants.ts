@@ -104,3 +104,11 @@ export function historyTypeLabel(value: string): string {
 // Horas sin gestión antes de disparar la alerta automática por correo y de
 // contar un reclamo como atrasado. Reloj corrido (no son horas hábiles).
 export const DEFAULT_SLA_HOURS = 48;
+
+// Tras la primera alerta, cada cuántos días se vuelve a recordar mientras
+// siga sin registrarse ninguna gestión (evita llenar la bitácora de avisos).
+export const DEFAULT_REMINDER_REPEAT_DAYS = 7;
+
+// Filtro de historial para "última gestión": las alertas automáticas no
+// cuentan como gestión — si contaran, cada aviso reiniciaría el reloj del SLA.
+export const MANAGEMENT_HISTORY_WHERE = { type: { not: SYSTEM_HISTORY_TYPES.ALERTA_ENVIADA } };

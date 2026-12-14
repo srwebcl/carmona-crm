@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Ticket, Clock, AlertTriangle, CheckCircle, Download } from 'lucide-react';
+import { Ticket, Clock, AlertTriangle, CheckCircle, Download, Timer } from 'lucide-react';
 import { InfoTooltip } from '@/components/InfoTooltip';
 
 interface DashboardProps {
@@ -7,6 +7,10 @@ interface DashboardProps {
     abiertos: number;
     resueltos: number;
     vencidos: number;
+    /** Días promedio entre ingreso y Resuelto/Cerrado; null si no hay reclamos cerrados. */
+    avgResolutionDays: number | null;
+    /** Cantidad de reclamos cerrados que entran en el promedio. */
+    avgResolutionCount: number;
     thresholdHours: number;
     topBrands: [string, number][];
     topAreas: [string, number][];
@@ -15,7 +19,7 @@ interface DashboardProps {
     searchBar: ReactNode;
 }
 
-export function Dashboard({ total, abiertos, resueltos, vencidos, thresholdHours, topBrands, topAreas, exportHref, isFiltered, searchBar }: DashboardProps) {
+export function Dashboard({ total, abiertos, resueltos, vencidos, avgResolutionDays, avgResolutionCount, thresholdHours, topBrands, topAreas, exportHref, isFiltered, searchBar }: DashboardProps) {
     return (
         <div className="space-y-8">
             <div className="space-y-4">
@@ -39,7 +43,7 @@ export function Dashboard({ total, abiertos, resueltos, vencidos, thresholdHours
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5 gap-6">
                 <div className="glass-card p-6 flex items-center space-x-5 relative overflow-hidden group">
                     <div className="absolute top-0 right-0 w-24 h-24 bg-blue-100 rounded-bl-full -mr-4 -mt-4 opacity-50 group-hover:scale-110 transition-transform"></div>
                     <div className="p-4 bg-gradient-to-br from-blue-500 to-blue-600 text-white rounded-2xl shadow-lg shadow-blue-500/30 z-10">
@@ -84,6 +88,29 @@ export function Dashboard({ total, abiertos, resueltos, vencidos, thresholdHours
                     <div className="z-10">
                         <p className="text-sm text-slate-500 font-semibold uppercase tracking-wider mb-1">Resueltos</p>
                         <p className="text-3xl font-extrabold text-slate-800">{resueltos}</p>
+                    </div>
+                </div>
+
+                <div className="glass-card p-6 flex items-center space-x-5 relative overflow-hidden group">
+                    <div className="absolute top-0 right-0 w-24 h-24 bg-indigo-100 rounded-bl-full -mr-4 -mt-4 opacity-50 group-hover:scale-110 transition-transform"></div>
+                    <div className="p-4 bg-gradient-to-br from-indigo-500 to-violet-600 text-white rounded-2xl shadow-lg shadow-indigo-500/30 z-10">
+                        <Timer size={28} />
+                    </div>
+                    <div className="z-10">
+                        <p className="text-sm text-slate-500 font-semibold uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                            Tiempo Prom. Gestión
+                            <InfoTooltip text={`Días promedio entre el ingreso del reclamo y su paso a Resuelto o Cerrado. Calculado sobre ${avgResolutionCount} reclamo${avgResolutionCount === 1 ? '' : 's'} cerrado${avgResolutionCount === 1 ? '' : 's'}${isFiltered ? ' del filtro activo' : ''}.`} />
+                        </p>
+                        <p className="text-3xl font-extrabold text-slate-800">
+                            {avgResolutionDays === null ? '—' : (
+                                <>
+                                    {avgResolutionDays.toLocaleString('es-CL', { maximumFractionDigits: 1 })}
+                                    <span className="text-base font-semibold text-slate-500 ml-1.5">
+                                        {Math.round(avgResolutionDays * 10) === 10 ? 'día' : 'días'}
+                                    </span>
+                                </>
+                            )}
+                        </p>
                     </div>
                 </div>
             </div>
